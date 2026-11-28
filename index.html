@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autonomous Dark-Pattern Negotiator — Savings Dashboard</title>
+  <style>
+    :root { --bg: #0b0f19; --card: #131a2a; --text: #f1f5f9; --muted: #94a3b8; --accent: #10b981; --warn: #f59e0b; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 2rem; }
+    .container { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .endpoint-bar { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    input { background: var(--card); border: 1px solid #334155; color: var(--text); padding: 0.5rem 0.75rem; border-radius: 6px; width: 320px; }
+    button { background: var(--accent); color: #052e16; font-weight: 600; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .card { background: var(--card); padding: 1.25rem; border-radius: 10px; border: 1px solid #1e293b; }
+    .label { color: var(--muted); font-size: 0.85rem; margin-bottom: 0.4rem; }
+    .value { font-size: 1.8rem; font-weight: 700; }
+    .green { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
+    th, td { padding: 0.85rem 1rem; text-align: left; border-bottom: 1px solid #1e293b; font-size: 0.9rem; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #1e293b; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Dark-Pattern Negotiator</h1>
+        <small style="color: var(--muted);">Autonomous Consumer Rights & Subscription Vampire Hunter</small>
+      </div>
+      <div class="endpoint-bar">
+        <input id="webhookUrl" type="text" value="http://localhost:5678/webhook/savings-stats" placeholder="n8n /savings-stats webhook URL" />
+        <button onclick="loadStats()">Sync Live</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card"><div class="label">Total Money Reclaimed</div><div id="saved" class="value green">₹0.00</div></div>
+      <div class="card"><div class="label">Disputes Won</div><div id="won" class="value">0</div></div>
+      <div class="card"><div class="label">Active Negotiations</div><div id="active" class="value" style="color: var(--warn);">0</div></div>
+      <div class="card"><div class="label">Traps Detected</div><div id="total" class="value">0</div></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Vendor</th><th>Trap Type</th><th>Amount</th><th>Status</th></tr>
+      </thead>
+      <tbody id="casesTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const demoFallback = {
+      total_money_saved: 1015.99,
+      won_cases: 1,
+      active_disputes: 1,
+      total_cases_handled: 2,
+      recent_cases: [
+        { vendor_name: "ProCloud SaaS", trap_type: "SILENT_RENEWAL", amount_at_stake: "₹999.00", status: "WON" },
+        { vendor_name: "ExpressAir", trap_type: "SERVICE_FAILURE", amount_at_stake: "₹16.99", status: "NEGOTIATING" }
+      ]
+    };
+
+    function render(data) {
+      document.getElementById('saved').textContent = `₹${Number(data.total_money_saved || 0).toFixed(2)}`;
+      document.getElementById('won').textContent = data.won_cases ?? 0;
+      document.getElementById('active').textContent = data.active_disputes ?? 0;
+      document.getElementById('total').textContent = data.total_cases_handled ?? 0;
+
+      const tbody = document.getElementById('casesTable');
+      const rows = data.recent_cases || [];
+      tbody.innerHTML = rows.length
+        ? rows.map(r => `<tr><td>${r.vendor_name || 'Vendor'}</td><td>${r.trap_type || '-'}</td><td>${r.amount_at_stake || '-'}</td><td><span class="badge">${r.status || 'OPEN'}</span></td></tr>`).join('')
+        : '<tr><td colspan="4" style="color:#94a3b8;">No disputes logged yet.</td></tr>';
+    }
+
+    async function loadStats() {
+      const url = document.getElementById('webhookUrl').value.trim();
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Webhook offline');
+        const json = await res.json();
+        render(Array.isArray(json) ? json[0] : json);
+      } catch {
+        render(demoFallback);
+      }
+    }
+    loadStats();
+  </script>
+</body>
+</html>
