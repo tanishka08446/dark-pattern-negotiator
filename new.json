@@ -1,0 +1,1360 @@
+{
+  "name": "new",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "in:inbox -category:social -category:forums",
+          "readStatus": "both"
+        },
+        "options": {}
+      },
+      "id": "4c8d985f-971f-4fe3-975b-82ac91f9fdbc",
+      "name": "01_New Email",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        112
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htPvW6Ze6eCXNm1n",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-auto-send",
+              "name": "auto_send_enabled",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-notify",
+              "name": "notify_email",
+              "value": "tanishka.ece24@cmrit.ac.in",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "de1829a3-5ed1-45b0-b81c-a2abb76e5965",
+      "name": "02_Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wLGfNOsRBajdUf6g",
+          "cachedResultName": "consumer_trap_log"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "thread_id",
+              "keyValue": "={{ $json.threadId }}"
+            }
+          ]
+        }
+      },
+      "id": "b9cf8349-9b4b-448b-8cb8-e22ffc6b62c3",
+      "name": "03_Not a Case Reply",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        544,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=From: {{ $json.from?.text }}\nSubject: {{ $json.subject }}\nDate: {{ $json.date }}\n\nBody:\n{{ ($json.text || \"\").slice(0, 8000) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an autonomous consumer-rights forensic analyzer. Analyze the incoming email to detect \"consumer traps\" or claimable service failures:\n1. SILENT_RENEWAL: Free trial ending soon, upcoming auto-renewal, or surprise price hike.\n2. SERVICE_FAILURE: Flight/train delay, late food/package delivery, or ISP/utility outage eligible for SLA refund/credit.\n3. DARK_PATTERN_LOCK: Confirmation of sign-up with hidden cancellation terms.\n\nIgnore general newsletters, promotional spam, or routine receipts with no friction: for those set action_needed to false and trap_type to NONE.\n\nFill the output fields as follows:\n- action_needed: true only if one of the three trap types applies.\n- trap_type: SILENT_RENEWAL, SERVICE_FAILURE, DARK_PATTERN_LOCK or NONE.\n- vendor_name: the company name.\n- reply_to_email: the support/billing email found in the message, otherwise the sender email.\n- reference_id: order ID, invoice number, or account email, else N/A.\n- amount_at_stake: e.g. $19.99 or ₹499, else Unknown.\n- key_dates: renewal date or incident date.\n- summary: a 1-sentence summary of the issue."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "8b99aea0-6844-44a1-babc-4c2782f66a06",
+      "name": "04_Analyze Email",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        720,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "llama-3.3-70b-versatile"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "de112cc1-f00b-469a-ae73-dde5e9c1d1b8",
+      "name": "04a_Analysis Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        736,
+        336
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "Rc9IZca1w3ztgA7X",
+          "name": "OpenAI account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"action_needed\":{\"type\":\"boolean\"},\"trap_type\":{\"type\":\"string\",\"enum\":[\"SILENT_RENEWAL\",\"SERVICE_FAILURE\",\"DARK_PATTERN_LOCK\",\"NONE\"]},\"vendor_name\":{\"type\":\"string\"},\"reply_to_email\":{\"type\":\"string\"},\"reference_id\":{\"type\":\"string\"},\"amount_at_stake\":{\"type\":\"string\"},\"key_dates\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"}},\"required\":[\"action_needed\",\"trap_type\",\"vendor_name\",\"reply_to_email\",\"reference_id\",\"amount_at_stake\",\"key_dates\",\"summary\"]}"
+      },
+      "id": "5913eb16-da02-430b-af2c-717345a332e7",
+      "name": "04b_Analysis Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        864,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.output.action_needed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.output.trap_type }}",
+              "rightValue": "NONE",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b5b085f5-8b67-4f53-ad34-1c405d02cb83",
+      "name": "05_Action Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1072,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wLGfNOsRBajdUf6g",
+          "cachedResultName": "consumer_trap_log"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "message_id",
+              "keyValue": "={{ $('01_New Email').item.json.id }}"
+            }
+          ]
+        }
+      },
+      "id": "2dd27871-ef4d-423b-b2b8-79030da80d0e",
+      "name": "06_Not Already Handled",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1296,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Issue type: {{ $('04_Analyze Email').item.json.output.trap_type }}\nVendor: {{ $('04_Analyze Email').item.json.output.vendor_name }}\nReference: {{ $('04_Analyze Email').item.json.output.reference_id }}\nAmount at stake: {{ $('04_Analyze Email').item.json.output.amount_at_stake }}\nKey dates: {{ $('04_Analyze Email').item.json.output.key_dates }}\nSummary: {{ $('04_Analyze Email').item.json.output.summary }}\n\nOriginal email subject: {{ $('01_New Email').item.json.subject }}\nOriginal email body:\n{{ ($('01_New Email').item.json.text || \"\").slice(0, 4000) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are an assertive, polite consumer advocacy agent acting on behalf of the user. Write a crisp, zero-fluff email to the vendor based on the extracted trap details.\n\nRules:\n- If trap_type is SILENT_RENEWAL or DARK_PATTERN_LOCK: Explicitly revoke consent for auto-renewal, instruct them to cancel the subscription immediately effective at the end of the current period, and request written confirmation. State that any further charges are unauthorized.\n- If trap_type is SERVICE_FAILURE: Cite their failure to meet standard delivery/uptime SLA, provide the reference_id, and request an immediate fee waiver, refund, or account credit.\n- Tone: Calm, formal, legally aware, and impossible to misunderstand. Under 120 words.\n- Return two fields: subject (the email subject line) and body (the full email body)."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "ef8abc25-e639-4fcb-87de-02103a208d79",
+      "name": "07_Write Claim Reply",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1520,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "llama-3.3-70b-versatile"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "42a1fb93-fd1a-42e0-89e2-0b1bfec92e3a",
+      "name": "07a_Drafting Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1600,
+        336
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "Rc9IZca1w3ztgA7X",
+          "name": "OpenAI account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"subject\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"}},\"required\":[\"subject\",\"body\"]}"
+      },
+      "id": "792768d0-1aee-4ff5-b96a-eb846f990c8e",
+      "name": "07b_Claim Email Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1440,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('02_Settings').item.json.auto_send_enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "9e846f32-2e9c-4c7d-b53f-4a62d9f623d4",
+      "name": "08_Auto Send Claim?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1648,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('04_Analyze Email').item.json.output.reply_to_email }}",
+        "subject": "={{ $('07_Write Claim Reply').item.json.output.subject }}",
+        "emailType": "text",
+        "message": "={{ $('07_Write Claim Reply').item.json.output.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b4182584-3a20-4d6c-a696-7b558a00b5fc",
+      "name": "09_Send Claim Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1872,
+        416
+      ],
+      "webhookId": "e5a92817-f86e-43ca-8d69-092b34d3da96",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htPvW6Ze6eCXNm1n",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wLGfNOsRBajdUf6g",
+          "cachedResultName": "consumer_trap_log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "message_id": "={{ $('01_New Email').item.json.id }}",
+            "thread_id": "={{ $('01_New Email').item.json.threadId }}",
+            "trap_type": "={{ $('04_Analyze Email').item.json.output.trap_type }}",
+            "vendor_name": "={{ $('04_Analyze Email').item.json.output.vendor_name }}",
+            "reply_to_email": "={{ $('04_Analyze Email').item.json.output.reply_to_email }}",
+            "reference_id": "={{ $('04_Analyze Email').item.json.output.reference_id }}",
+            "amount_at_stake": "={{ $('04_Analyze Email').item.json.output.amount_at_stake }}",
+            "key_dates": "={{ $('04_Analyze Email').item.json.output.key_dates }}",
+            "summary": "={{ $('04_Analyze Email').item.json.output.summary }}",
+            "email_subject": "={{ $('01_New Email').item.json.subject }}",
+            "received_from": "={{ $('01_New Email').item.json.from?.text }}",
+            "draft_status": "={{ $('02_Settings').item.json.auto_send_enabled ? ($json.id ? 'sent' : 'send_failed') : ($json.id ? 'draft_created' : 'draft_failed') }}",
+            "case_status": "={{ $('02_Settings').item.json.auto_send_enabled ? 'CLAIM_SENT' : 'CLAIM_DRAFTED' }}"
+          },
+          "schema": [
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "trap_type",
+              "displayName": "trap_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "vendor_name",
+              "displayName": "vendor_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reply_to_email",
+              "displayName": "reply_to_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reference_id",
+              "displayName": "reference_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount_at_stake",
+              "displayName": "amount_at_stake",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "key_dates",
+              "displayName": "key_dates",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_subject",
+              "displayName": "email_subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_from",
+              "displayName": "received_from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_status",
+              "displayName": "draft_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "case_status",
+              "displayName": "case_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "42c2a85b-a094-434c-a785-f41e53bbb61c",
+      "name": "11_Log Case",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2144,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $('07_Write Claim Reply').item.json.output.subject }}",
+        "message": "={{ $('07_Write Claim Reply').item.json.output.body }}",
+        "options": {
+          "threadId": "={{ $('01_New Email').item.json.threadId }}",
+          "sendTo": "={{ $('04_Analyze Email').item.json.output.reply_to_email }}"
+        }
+      },
+      "id": "87678e05-2122-4ce2-94f9-fbe337acc1e5",
+      "name": "10_Create Claim Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1872,
+        112
+      ],
+      "webhookId": "01ae4ea5-b31e-43d4-97fa-96f62d48ba82",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htPvW6Ze6eCXNm1n",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('02_Settings').item.json.notify_email }}",
+        "subject": "=Consumer trap detected: {{ $('04_Analyze Email').item.json.output.trap_type }} - {{ $('04_Analyze Email').item.json.output.vendor_name }}",
+        "emailType": "text",
+        "message": "={{ $('04_Analyze Email').item.json.output.summary }}\n\nVendor: {{ $('04_Analyze Email').item.json.output.vendor_name }}\nContact: {{ $('04_Analyze Email').item.json.output.reply_to_email }}\nReference: {{ $('04_Analyze Email').item.json.output.reference_id }}\nAmount at stake: {{ $('04_Analyze Email').item.json.output.amount_at_stake }}\nKey dates: {{ $('04_Analyze Email').item.json.output.key_dates }}\nOriginal subject: {{ $('01_New Email').item.json.subject }}\n\n{{ $('02_Settings').item.json.auto_send_enabled ? 'The claim email was sent automatically to the vendor.' : 'A claim draft is waiting in your Gmail Drafts folder for review.' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "cf5fefa8-6c1c-4099-bf73-3b6fe9df55d9",
+      "name": "12_Notify Me",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        224
+      ],
+      "webhookId": "2b4d50a0-6333-4dc0-a48f-2fbac3401c97",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htPvW6Ze6eCXNm1n",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "rowExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wLGfNOsRBajdUf6g",
+          "cachedResultName": "consumer_trap_log"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "thread_id",
+              "keyValue": "={{ $json.threadId }}"
+            }
+          ]
+        }
+      },
+      "id": "91741632-34c2-42c5-a0d4-97bb47dcfafc",
+      "name": "13_Is Case Reply",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        544,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wLGfNOsRBajdUf6g",
+          "cachedResultName": "consumer_trap_log"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "thread_id",
+              "keyValue": "={{ $('01_New Email').item.json.threadId }}"
+            }
+          ]
+        },
+        "limit": 1
+      },
+      "id": "94c81424-463a-4e67-82dd-554d8cda5575",
+      "name": "14_Get Case",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        768,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Original case:\nIssue type: {{ $json.trap_type }}\nVendor: {{ $json.vendor_name }}\nReference: {{ $json.reference_id }}\nAmount at stake: {{ $json.amount_at_stake }}\nCase summary: {{ $json.summary }}\n\nVendor reply:\nFrom: {{ $('01_New Email').item.json.from?.text }}\nSubject: {{ $('01_New Email').item.json.subject }}\nDate: {{ $('01_New Email').item.json.date }}\n\n{{ ($('01_New Email').item.json.text || \"\").slice(0, 8000) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are analyzing a vendor's reply to a cancellation or refund request. Vendors often use \"dark patterns\" (forcing phone calls, claiming \"no refunds\" for clear service failures, or sending generic bot stalling replies).\n\nAnalyze the email thread and fill the output fields:\n- status: RESOLVED, DEFLECTED or NEEDS_HUMAN.\n- deflection_tactic: e.g. 'Phone-call gatekeeping', 'Bot stall', 'Policy excuse', or 'None'.\n- counter_reply_body: If DEFLECTED, write a firm 90-word reply stating that under digital consumer protection standards, cancellation/redress must be honored via the same written medium used to sign up, rejecting phone-call barriers, and requesting immediate escalation to a Tier-2 billing supervisor. Leave empty if RESOLVED."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "f234f765-d85b-4835-b8c4-917eb231ee3c",
+      "name": "15_Analyze Vendor Reply",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        992,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "llama-3.3-70b-versatile"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "dc9d3599-ac00-492e-b37f-094780361f3c",
+      "name": "15a_Reply Analysis Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1008,
+        624
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "Rc9IZca1w3ztgA7X",
+          "name": "OpenAI account 5"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"string\",\"enum\":[\"RESOLVED\",\"DEFLECTED\",\"NEEDS_HUMAN\"]},\"deflection_tactic\":{\"type\":\"string\"},\"counter_reply_body\":{\"type\":\"string\"}},\"required\":[\"status\",\"deflection_tactic\",\"counter_reply_body\"]}"
+      },
+      "id": "2f5b1264-9995-4291-ab98-e70936b0eabb",
+      "name": "15b_Reply Verdict Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1136,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wLGfNOsRBajdUf6g",
+          "cachedResultName": "consumer_trap_log"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "thread_id",
+              "keyValue": "={{ $('01_New Email').item.json.threadId }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "case_status": "={{ $('15_Analyze Vendor Reply').item.json.output.status }}",
+            "deflection_tactic": "={{ $('15_Analyze Vendor Reply').item.json.output.deflection_tactic }}"
+          },
+          "schema": [
+            {
+              "id": "case_status",
+              "displayName": "case_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "deflection_tactic",
+              "displayName": "deflection_tactic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "be1a7df7-9b1f-482f-838c-1859f38c0423",
+      "name": "16_Update Case Status",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('02_Settings').item.json.notify_email }}",
+        "subject": "=Vendor reply {{ $('15_Analyze Vendor Reply').item.json.output.status }}: {{ $('14_Get Case').item.json.vendor_name }}",
+        "emailType": "text",
+        "message": "=Vendor: {{ $('14_Get Case').item.json.vendor_name }}\nReference: {{ $('14_Get Case').item.json.reference_id }}\nVerdict: {{ $('15_Analyze Vendor Reply').item.json.output.status }}\nDeflection tactic: {{ $('15_Analyze Vendor Reply').item.json.output.deflection_tactic }}\nReply subject: {{ $('01_New Email').item.json.subject }}\nFrom: {{ $('01_New Email').item.json.from?.text }}\n\n{{ $('15_Analyze Vendor Reply').item.json.output.status === 'DEFLECTED' ? ($('02_Settings').item.json.auto_send_enabled ? 'A firm counter-reply was sent automatically.' : 'A firm counter-reply draft is waiting in your Gmail Drafts folder for review.') : ($('15_Analyze Vendor Reply').item.json.output.status === 'NEEDS_HUMAN' ? 'This reply needs your personal attention.' : 'The vendor appears to have resolved the request.') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "7761d3aa-06ae-405a-afa4-45453a52af7d",
+      "name": "17_Alert Reply Outcome",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        400
+      ],
+      "webhookId": "5da3237f-d7d2-4632-88bd-e269b88d503b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htPvW6Ze6eCXNm1n",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('15_Analyze Vendor Reply').item.json.output.status }}",
+              "rightValue": "DEFLECTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "leftValue": "={{ $('15_Analyze Vendor Reply').item.json.output.counter_reply_body }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d9863085-752e-41ef-be5c-bb1b6295fa3b",
+      "name": "18_Deflected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('02_Settings').item.json.auto_send_enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "93571ff6-051a-4660-a892-4548a49eb9e2",
+      "name": "19_Auto Send Counter?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('01_New Email').item.json.id }}",
+        "emailType": "text",
+        "message": "={{ $('15_Analyze Vendor Reply').item.json.output.counter_reply_body }}",
+        "options": {
+          "appendAttribution": false,
+          "replyToSenderOnly": true
+        }
+      },
+      "id": "65ac08b8-13aa-45bd-b229-f70077d2a696",
+      "name": "20_Send Counter Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        304
+      ],
+      "webhookId": "0f7df911-9580-488b-82f7-5183b5e48158",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htPvW6Ze6eCXNm1n",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ ($('01_New Email').item.json.subject || '').startsWith('Re:') ? $('01_New Email').item.json.subject : 'Re: ' + ($('01_New Email').item.json.subject || '') }}",
+        "message": "={{ $('15_Analyze Vendor Reply').item.json.output.counter_reply_body }}",
+        "options": {
+          "threadId": "={{ $('01_New Email').item.json.threadId }}",
+          "sendTo": "={{ $('01_New Email').item.json.from?.value?.[0]?.address || $('14_Get Case').item.json.reply_to_email }}"
+        }
+      },
+      "id": "dab12c91-0e10-4c67-9e86-0eb67f62c782",
+      "name": "21_Create Counter Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        496
+      ],
+      "webhookId": "2fd1d424-bcc3-48c9-b9f5-9683ccd4432f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htPvW6Ze6eCXNm1n",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "savings-stats",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "6e1fd414-91d9-48f5-ad50-de2bb299812e",
+      "name": "22_Savings Stats Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        400
+      ],
+      "webhookId": "04fe51d5-d84f-4ae6-9315-9e7e4191a87a"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "wLGfNOsRBajdUf6g",
+          "cachedResultName": "consumer_trap_log"
+        },
+        "returnAll": true
+      },
+      "id": "15aaf330-adae-4e3c-b0cf-17f251ed494c",
+      "name": "23_Read Case Log",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        320,
+        528
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Rows from the case log; drop the empty placeholder item returned when the table is empty\nconst rows = $input.all().map(i => i.json).filter(r => r && r.id !== undefined);\n\nconst WON = ['RESOLVED'];\nconst ACTIVE = ['CLAIM_DRAFTED', 'CLAIM_SENT', 'DEFLECTED', 'NEEDS_HUMAN'];\nconst EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g;\n\nconst status = r => String(r.case_status || '').toUpperCase();\nconst scrub = v => (v === null || v === undefined) ? null : String(v).replace(EMAIL_RE, '[redacted]');\nconst parseAmount = v => {\n  const m = String(v || '').replace(/,/g, '').match(/\\d+(?:\\.\\d+)?/);\n  return m ? parseFloat(m[0]) : 0;\n};\n\nconst wonRows = rows.filter(r => WON.includes(status(r)));\nconst totalSaved = wonRows.reduce((sum, r) => sum + parseAmount(r.amount_at_stake), 0);\n\nconst recent = [...rows]\n  .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())\n  .slice(0, 5)\n  .map(r => ({\n    case_id: r.id,\n    opened_at: r.createdAt,\n    trap_type: r.trap_type,\n    vendor_name: scrub(r.vendor_name),\n    case_status: status(r) || null,\n    deflection_tactic: scrub(r.deflection_tactic),\n    amount_at_stake: scrub(r.amount_at_stake),\n    key_dates: scrub(r.key_dates),\n    summary: scrub(r.summary)\n  }));\n\nreturn [{ json: {\n  total_cases_handled: rows.length,\n  active_disputes: rows.filter(r => ACTIVE.includes(status(r))).length,\n  won_cases: wonRows.length,\n  total_money_saved: Math.round(totalSaved * 100) / 100,\n  money_saved_note: 'Sum of the first number in amount_at_stake for RESOLVED cases; currencies are not converted.',\n  recent_cases: recent,\n  generated_at: new Date().toISOString()\n} }];"
+      },
+      "id": "ba3d84d8-9596-4a08-aa60-1fcbc9cf1d2a",
+      "name": "24_Calculate Savings Stats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        544,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Access-Control-Allow-Methods",
+                "value": "GET, OPTIONS"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "id": "15507207-9398-4505-90ae-b578459f2cda",
+      "name": "25_Respond With Stats",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        768,
+        528
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01_New Email": {
+      "main": [
+        [
+          {
+            "node": "02_Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02_Settings": {
+      "main": [
+        [
+          {
+            "node": "03_Not a Case Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "13_Is Case Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03_Not a Case Reply": {
+      "main": [
+        [
+          {
+            "node": "04_Analyze Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04_Analyze Email": {
+      "main": [
+        [
+          {
+            "node": "05_Action Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04a_Analysis Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "04_Analyze Email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04b_Analysis Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "04_Analyze Email",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05_Action Needed?": {
+      "main": [
+        [
+          {
+            "node": "06_Not Already Handled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06_Not Already Handled": {
+      "main": [
+        [
+          {
+            "node": "07_Write Claim Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07_Write Claim Reply": {
+      "main": [
+        [
+          {
+            "node": "08_Auto Send Claim?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07a_Drafting Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "07_Write Claim Reply",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07b_Claim Email Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "07_Write Claim Reply",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08_Auto Send Claim?": {
+      "main": [
+        [
+          {
+            "node": "09_Send Claim Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10_Create Claim Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09_Send Claim Email": {
+      "main": [
+        [
+          {
+            "node": "11_Log Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11_Log Case": {
+      "main": [
+        [
+          {
+            "node": "12_Notify Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10_Create Claim Draft": {
+      "main": [
+        [
+          {
+            "node": "11_Log Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13_Is Case Reply": {
+      "main": [
+        [
+          {
+            "node": "14_Get Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14_Get Case": {
+      "main": [
+        [
+          {
+            "node": "15_Analyze Vendor Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15_Analyze Vendor Reply": {
+      "main": [
+        [
+          {
+            "node": "16_Update Case Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15a_Reply Analysis Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "15_Analyze Vendor Reply",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15b_Reply Verdict Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "15_Analyze Vendor Reply",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "16_Update Case Status": {
+      "main": [
+        [
+          {
+            "node": "17_Alert Reply Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "17_Alert Reply Outcome": {
+      "main": [
+        [
+          {
+            "node": "18_Deflected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "18_Deflected?": {
+      "main": [
+        [
+          {
+            "node": "19_Auto Send Counter?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "19_Auto Send Counter?": {
+      "main": [
+        [
+          {
+            "node": "20_Send Counter Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "21_Create Counter Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "22_Savings Stats Webhook": {
+      "main": [
+        [
+          {
+            "node": "23_Read Case Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "23_Read Case Log": {
+      "main": [
+        [
+          {
+            "node": "24_Calculate Savings Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "24_Calculate Savings Stats": {
+      "main": [
+        [
+          {
+            "node": "25_Respond With Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b1b4eb69-dff2-4c49-b38c-538992a84880",
+  "meta": {
+    "instanceId": "4cdea67bd52e0bd0873189aec7e8d919e4271ffcf0401b1cff9df571095f8cd7"
+  },
+  "nodeGroups": [
+    {
+      "id": "b1f6ebf2-254a-4ad7-95e9-6b0ccb31cd4e",
+      "name": "Detect consumer traps",
+      "nodeIds": [
+        "b9cf8349-9b4b-448b-8cb8-e22ffc6b62c3",
+        "8b99aea0-6844-44a1-babc-4c2782f66a06",
+        "de112cc1-f00b-469a-ae73-dde5e9c1d1b8",
+        "5913eb16-da02-430b-af2c-717345a332e7",
+        "b5b085f5-8b67-4f53-ad34-1c405d02cb83"
+      ],
+      "description": "New emails outside existing case threads are classified as a renewal trap, service failure, cancellation lock, or nothing"
+    },
+    {
+      "id": "d5683ffe-f482-4cf1-97f3-bb618a34c30c",
+      "name": "Prepare and record claim",
+      "nodeIds": [
+        "2dd27871-ef4d-423b-b2b8-79030da80d0e",
+        "ef8abc25-e639-4fcb-87de-02103a208d79",
+        "42a1fb93-fd1a-42e0-89e2-0b1bfec92e3a",
+        "792768d0-1aee-4ff5-b96a-eb846f990c8e",
+        "9e846f32-2e9c-4c7d-b53f-4a62d9f623d4",
+        "b4182584-3a20-4d6c-a696-7b558a00b5fc",
+        "87678e05-2122-4ce2-94f9-fbe337acc1e5",
+        "42c2a85b-a094-434c-a785-f41e53bbb61c",
+        "cf5fefa8-6c1c-4099-bf73-3b6fe9df55d9"
+      ],
+      "description": "Writes the cancellation or refund request, drafts it (or sends if auto-send is on), logs the case and alerts you"
+    },
+    {
+      "id": "7bab46b3-2a98-40ea-89b6-937e20a013de",
+      "name": "Handle vendor reply",
+      "nodeIds": [
+        "91741632-34c2-42c5-a0d4-97bb47dcfafc",
+        "94c81424-463a-4e67-82dd-554d8cda5575",
+        "f234f765-d85b-4835-b8c4-917eb231ee3c",
+        "dc9d3599-ac00-492e-b37f-094780361f3c",
+        "2f5b1264-9995-4291-ab98-e70936b0eabb",
+        "be1a7df7-9b1f-482f-838c-1859f38c0423",
+        "7761d3aa-06ae-405a-afa4-45453a52af7d",
+        "d9863085-752e-41ef-be5c-bb1b6295fa3b",
+        "93571ff6-051a-4660-a892-4548a49eb9e2",
+        "65ac08b8-13aa-45bd-b229-f70077d2a696",
+        "dab12c91-0e10-4c67-9e86-0eb67f62c782"
+      ],
+      "description": "Replies on a logged case thread are judged, the case status is updated, you are alerted, and deflections get a firm counter-reply"
+    },
+    {
+      "id": "759f2f46-da72-4bc7-b7a0-a2420f2d660d",
+      "name": "Serve savings stats",
+      "nodeIds": [
+        "15aaf330-adae-4e3c-b0cf-17f251ed494c",
+        "ba3d84d8-9596-4a08-aa60-1fcbc9cf1d2a",
+        "15507207-9398-4505-90ae-b578459f2cda"
+      ],
+      "description": "A public GET request returns case totals, money saved and the five latest cases with personal emails removed"
+    }
+  ],
+  "id": "ojpMvjpc8uy6Vc4P",
+  "tags": []
+}
